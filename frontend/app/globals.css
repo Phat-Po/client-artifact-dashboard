@@ -1,0 +1,189 @@
+@import "tailwindcss";
+
+/* ── Gruvbox Amber (default) ── */
+:root {
+  color-scheme: dark;
+  --bg-app: #282828;
+  --bg-deep: #1d2021;
+  --bg-panel: #32302f;
+  --bg-panel-2: #3c3836;
+  --bg-overlay: rgba(29, 32, 33, 0.82);
+  --border: #504945;
+  --border-soft: rgba(168, 153, 132, 0.2);
+  --text: #ebdbb2;
+  --text-soft: #d5c4a1;
+  --text-muted: #a89984;
+  --primary: #fabd2f;
+  --primary-rgb: 250, 189, 47;
+  --resume: #b8bb26;
+  --resume-rgb: 184, 187, 38;
+  --active: #83a598;
+  --active-rgb: 131, 165, 152;
+  --warn: #d79921;
+  --warn-rgb: 215, 153, 33;
+  --error: #fb4934;
+  --error-rgb: 251, 73, 52;
+  --skill: #d3869b;
+  --shadow-soft: 0 18px 48px rgba(29, 32, 33, 0.36);
+  --radius: 8px;
+  --font-ui: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+/* ── Gruvbox Olive ── */
+body[data-theme="olive"] {
+  --bg-app: #24281f;
+  --bg-deep: #191d17;
+  --bg-panel: #303326;
+  --bg-panel-2: #3a3d2f;
+  --bg-overlay: rgba(25, 29, 23, 0.84);
+  --border: #51543f;
+  --border-soft: rgba(181, 189, 104, 0.19);
+  --text: #f0e8c8;
+  --text-soft: #d8cfae;
+  --text-muted: #a8a582;
+  --primary: #b8bb26;
+  --primary-rgb: 184, 187, 38;
+  --resume: #8ec07c;
+  --resume-rgb: 142, 192, 124;
+  --active: #83a598;
+  --active-rgb: 131, 165, 152;
+  --warn: #d79921;
+  --warn-rgb: 215, 153, 33;
+  --skill: #d3869b;
+}
+
+/* ── Warm Graphite ── */
+body[data-theme="graphite"] {
+  --bg-app: #242424;
+  --bg-deep: #1b1b1b;
+  --bg-panel: #303030;
+  --bg-panel-2: #3a3734;
+  --bg-overlay: rgba(27, 27, 27, 0.86);
+  --border: #55504a;
+  --border-soft: rgba(213, 196, 161, 0.17);
+  --text: #eadfc9;
+  --text-soft: #cfc4ad;
+  --text-muted: #9d9486;
+  --primary: #d5c4a1;
+  --primary-rgb: 213, 196, 161;
+  --resume: #8ec07c;
+  --resume-rgb: 142, 192, 124;
+  --active: #83a598;
+  --active-rgb: 131, 165, 152;
+  --warn: #d79921;
+  --warn-rgb: 215, 153, 33;
+  --skill: #bdae93;
+}
+
+/* ── Muted Terminal ── */
+body[data-theme="terminal"] {
+  --bg-app: #202321;
+  --bg-deep: #151817;
+  --bg-panel: #282d2a;
+  --bg-panel-2: #323833;
+  --bg-overlay: rgba(21, 24, 23, 0.86);
+  --border: #435047;
+  --border-soft: rgba(131, 165, 152, 0.18);
+  --text: #d7e0d2;
+  --text-soft: #bdc8ba;
+  --text-muted: #8b9a8f;
+  --primary: #83a598;
+  --primary-rgb: 131, 165, 152;
+  --resume: #b8bb26;
+  --resume-rgb: 184, 187, 38;
+  --active: #8ec07c;
+  --active-rgb: 142, 192, 124;
+  --warn: #d79921;
+  --warn-rgb: 215, 153, 33;
+  --skill: #a89984;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  min-width: 1120px;
+  background:
+    linear-gradient(90deg, rgba(80, 73, 69, 0.12) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(80, 73, 69, 0.1) 1px, transparent 1px),
+    var(--bg-app);
+  background-size: 32px 32px;
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  min-height: 44px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+button:hover {
+  border-color: rgba(var(--primary-rgb), 0.55);
+  background: #45403d;
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+input,
+textarea {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-deep);
+  color: var(--text);
+}
+
+kbd {
+  border: 1px solid var(--border);
+  border-bottom-color: #665c54;
+  border-radius: 6px;
+  padding: 3px 6px;
+  background: #282828;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

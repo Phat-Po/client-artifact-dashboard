@@ -2,708 +2,853 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Market Entry Artifact Dashboard</title>
+<title>Market Entry — Artifact Dashboard</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;1,300;1,400;1,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <style>
 /* ═══════════════════════════════════════════════════════════
-   THEME — Edit these custom properties to rebrand
+   THEME TOKENS — Gruvbox Amber (from VIBE Dashboard)
+   Change these to rebrand the entire dashboard
    ═══════════════════════════════════════════════════════════ */
 :root {
-  --bg:         #FAFAF8;
-  --bg-card:    #FFFFFF;
-  --ink:        #1A1A2E;
-  --ink-soft:   rgba(26, 26, 46, 0.55);
-  --accent:     #2D5BFF;
-  --accent-2:   #00B4A6;
-  --accent-3:   #FF6B35;
-  --accent-warn:#E63946;
-  --border:     rgba(26, 26, 46, 0.10);
-  --border-med: rgba(26, 26, 46, 0.18);
-  --shadow:     0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
-  --shadow-lg:  0 4px 12px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.04);
-
-  --font-display: 'Newsreader', Georgia, serif;
-  --font-body:    'Inter', 'Helvetica Neue', sans-serif;
-  --font-mono:    'JetBrains Mono', monospace;
+  color-scheme: dark;
+  --bg-app:     #282828;
+  --bg-deep:    #1d2021;
+  --bg-panel:   #32302f;
+  --bg-panel-2: #3c3836;
+  --bg-overlay: rgba(29, 32, 33, 0.82);
+  --border:     #504945;
+  --border-soft: rgba(168, 153, 132, 0.2);
+  --text:       #ebdbb2;
+  --text-soft:  #d5c4a1;
+  --text-muted: #a89984;
+  --primary:    #fabd2f;
+  --primary-rgb: 250, 189, 47;
+  --resume:     #b8bb26;
+  --resume-rgb: 184, 187, 38;
+  --active:     #83a598;
+  --active-rgb: 131, 165, 152;
+  --warn:       #d79921;
+  --warn-rgb:   215, 153, 33;
+  --error:      #fb4934;
+  --error-rgb:  251, 73, 52;
+  --skill:      #d3869b;
+  --shadow-soft: 0 18px 48px rgba(29, 32, 33, 0.36);
+  --radius:     8px;
+  --font-ui:    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono:  "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 
+/* ═══════════════════════════════════════════════════════════
+   RESET + BASE
+   ═══════════════════════════════════════════════════════════ */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; }
 body {
-  font-family: var(--font-body);
-  color: var(--ink);
-  background: #0a0a0a;
+  background:
+    linear-gradient(90deg, rgba(80,73,69,0.12) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(80,73,69,0.1) 1px, transparent 1px),
+    var(--bg-app);
+  background-size: 32px 32px;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+}
+button {
+  font: inherit;
+  min-height: 44px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+button:hover {
+  border-color: rgba(var(--primary-rgb), 0.55);
+  background: #45403d;
 }
 
 /* ═══════════════════════════════════════════════════════════
-   SLIDE ENGINE
+   SHELL LAYOUT — Sidebar + Main
    ═══════════════════════════════════════════════════════════ */
-.deck { position: fixed; inset: 0; display: grid; place-items: center; }
-.stage {
-  position: relative;
-  width: 100vw; height: 100vh;
+.shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  height: 100vh;
   overflow: hidden;
-  background: var(--bg);
 }
 
-.slide {
-  position: absolute; inset: 0;
-  opacity: 0; pointer-events: none;
-  transition: opacity 320ms ease;
-  z-index: 2;
-  background: var(--bg);
-}
-.slide.active { opacity: 1; pointer-events: auto; }
-
-.slide-inner {
-  position: absolute;
-  inset: clamp(32px, 3.6vh, 56px) clamp(36px, 3.6vw, 80px) clamp(48px, 4.8vh, 72px);
+/* ═══════════════════════════════════════════════════════════
+   SIDEBAR
+   ═══════════════════════════════════════════════════════════ */
+.sidebar {
   display: flex;
   flex-direction: column;
+  gap: 18px;
+  padding: 18px;
+  border-right: 1px solid var(--border);
+  background: rgba(29, 32, 33, 0.92);
+  overflow: auto;
 }
-
-/* ═══════════════════════════════════════════════════════════
-   CHROME — Hairlines, page numbers, nav hint
-   ═══════════════════════════════════════════════════════════ */
-.hairlines::before,
-.hairlines::after {
-  content: '';
-  position: absolute;
-  left: clamp(36px, 3.6vw, 80px);
-  right: clamp(36px, 3.6vw, 80px);
-  height: 1px;
-  background: var(--border-med);
-  z-index: 4;
-  pointer-events: none;
-}
-.hairlines::before { top: clamp(28px, 2.6vh, 48px); }
-.hairlines::after  { bottom: clamp(20px, 2vh, 32px); }
-
-.pagenum {
-  position: absolute;
-  right: clamp(28px, 2.4vw, 48px);
-  bottom: clamp(48px, 4.8vh, 76px);
-  font-family: var(--font-mono);
-  font-size: clamp(10px, 0.75vw, 12px);
-  color: var(--ink-soft);
-  letter-spacing: 0.06em;
-  z-index: 9;
-}
-.nav-hint {
-  position: fixed;
-  left: clamp(36px, 3.6vw, 80px);
-  bottom: clamp(48px, 4.8vh, 76px);
-  font-family: var(--font-mono);
-  font-size: clamp(10px, 0.75vw, 12px);
-  color: var(--ink-soft);
-  letter-spacing: 0.08em;
-  opacity: 0.35;
-  z-index: 12;
-  pointer-events: none;
-}
-
-/* ═══════════════════════════════════════════════════════════
-   TYPE SYSTEM
-   ═══════════════════════════════════════════════════════════ */
-.t-display {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 400;
-  line-height: 0.95;
-}
-.t-heading {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 500;
-  line-height: 1.05;
-}
-.t-label {
-  font-family: var(--font-body);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font-size: clamp(10px, 0.75vw, 12px);
-  color: var(--ink-soft);
-}
-.t-mono {
-  font-family: var(--font-mono);
-  font-weight: 400;
-  letter-spacing: 0.03em;
-}
-.t-body {
-  font-family: var(--font-body);
-  font-size: clamp(13px, 0.9vw, 15px);
-  line-height: 1.6;
-  color: var(--ink);
-}
-
-/* ═══════════════════════════════════════════════════════════
-   REUSABLE COMPONENTS
-   ═══════════════════════════════════════════════════════════ */
-
-/* Top bar with title + label tag */
-.topbar {
+.sidebar-brand {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+.sidebar-logo {
+  display: grid;
+  width: 42px; height: 42px;
+  place-items: center;
+  border: 1px solid rgba(var(--primary-rgb), 0.45);
+  border-radius: 8px;
+  background: rgba(var(--primary-rgb), 0.12);
+  color: var(--primary);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 14px;
+}
+.sidebar-brand-label { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; color: var(--text-muted); }
+.sidebar-brand-title { font-size: 15px; font-weight: 600; line-height: 1.25; }
+
+.sidebar-nav { display: grid; gap: 6px; }
+.nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 0 10px;
+  min-height: 44px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-soft);
+  text-align: left;
+  font-size: 14px;
+}
+.nav-btn.active {
+  border-color: rgba(var(--primary-rgb), 0.62);
+  background: rgba(var(--primary-rgb), 0.12);
+  color: var(--primary);
+}
+.nav-icon {
+  display: grid;
+  width: 24px; height: 24px;
+  place-items: center;
+  border-radius: 6px;
+  background: rgba(168,153,132,0.1);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.sidebar-stats {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: rgba(50,48,47,0.76);
+}
+.sidebar-stats-label { color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; }
+.stat-row { display: flex; justify-content: space-between; font-size: 12px; }
+.stat-row span { color: var(--text-muted); }
+
+.sidebar-footer {
+  margin-top: auto;
+  text-align: center;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MAIN AREA — Command Bar + Content
+   ═══════════════════════════════════════════════════════════ */
+.main-area {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.command-bar {
+  display: grid;
+  grid-template-columns: minmax(220px, 330px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  min-height: 82px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(40,40,40,0.92);
+}
+.command-bar-title-label { color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; margin-bottom: 2px; }
+.command-bar-title { font-size: 18px; font-weight: 600; line-height: 1.25; }
+
+.search-bar {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  border-bottom: 1.5px solid var(--ink);
-  padding-bottom: clamp(10px, 1.2vh, 18px);
-  margin-bottom: clamp(16px, 2vh, 28px);
+  padding: 0 12px 0 16px;
+  min-height: 44px;
+  background: var(--bg-deep);
+  color: var(--text-muted);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  font-size: 13px;
+  cursor: pointer;
+}
+.search-bar kbd {
+  border: 1px solid var(--border);
+  border-bottom-color: #665c54;
+  border-radius: 6px;
+  padding: 3px 6px;
+  background: #282828;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  border: 1px solid rgba(var(--resume-rgb), 0.38);
+  border-radius: 999px;
+  padding: 0 10px;
+  color: var(--resume);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.content { overflow: auto; padding: 18px; }
+
+/* ═══════════════════════════════════════════════════════════
+   TAB CONTENT VIEWS
+   ═══════════════════════════════════════════════════════════ */
+.tab-view { display: none; }
+.tab-view.active { display: block; }
+
+.section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.section-label { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.section-sublabel { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+
+/* ═══════════════════════════════════════════════════════════
+   CARD COMPONENTS
+   ═══════════════════════════════════════════════════════════ */
+.card {
+  display: grid;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: rgba(50,48,47,0.76);
+  transition: border-color 160ms ease;
+}
+.card:hover { border-color: rgba(var(--primary-rgb), 0.45); }
+.card.highlighted { border-color: rgba(var(--primary-rgb), 0.66); background: rgba(60,56,54,0.94); }
+
+.card-rank {
+  display: grid;
+  width: 20px; height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(var(--primary-rgb), 0.18);
+  color: var(--primary);
+  font-family: var(--font-mono);
+  font-size: 10px;
   flex-shrink: 0;
 }
-.topbar-title {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: clamp(36px, min(4vw, 7vh), 72px);
-  line-height: 0.95;
-}
-.topbar-tag {
-  font-family: var(--font-body);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
-  font-size: clamp(10px, 0.75vw, 12px);
-  color: var(--ink-soft);
-  text-align: right;
-}
+.card-title { font-size: 14px; font-weight: 600; line-height: 1.25; }
+.card-desc { color: var(--text-soft); font-size: 12px; line-height: 1.45; }
+.card-meta { color: var(--text-muted); font-size: 11px; font-family: var(--font-mono); }
 
-/* Metric card */
-.metric-card {
-  background: var(--bg-card);
+/* ═══════════════════════════════════════════════════════════
+   BADGES / PILLS
+   ═══════════════════════════════════════════════════════════ */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  padding: 0 7px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.badge--primary { border-color: rgba(var(--primary-rgb), 0.45); color: var(--primary); }
+.badge--green { border-color: rgba(var(--resume-rgb), 0.45); color: var(--resume); }
+.badge--blue { border-color: rgba(var(--active-rgb), 0.45); color: var(--active); }
+.badge--warn { border-color: rgba(var(--warn-rgb), 0.45); color: var(--warn); }
+.badge--error { border-color: rgba(var(--error-rgb), 0.45); color: var(--error); }
+.badge--skill { border-color: rgba(211,134,155,0.45); color: var(--skill); }
+
+/* ═══════════════════════════════════════════════════════════
+   PROGRESS BAR
+   ═══════════════════════════════════════════════════════════ */
+.progress-wrap { display: grid; gap: 6px; }
+.progress-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.progress-pct { color: var(--primary); font-weight: 700; margin-left: auto; }
+.progress-track {
+  overflow: hidden;
+  height: 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: clamp(16px, 1.6vw, 28px);
-  box-shadow: var(--shadow);
+  border-radius: 999px;
+  background: var(--bg-deep);
 }
-.metric-value {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: clamp(32px, min(3.5vw, 6vh), 64px);
-  line-height: 1;
-  color: var(--accent);
-}
-.metric-label {
-  font-family: var(--font-body);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  font-size: clamp(9px, 0.7vw, 11px);
-  color: var(--ink-soft);
-  margin-top: 6px;
+.progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--active), var(--primary));
+  transition: width 400ms ease;
 }
 
-/* Data table */
+/* ═══════════════════════════════════════════════════════════
+   DATA TABLE
+   ═══════════════════════════════════════════════════════════ */
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: clamp(11px, 0.8vw, 13px);
+  font-size: 12px;
 }
 .data-table th {
-  font-family: var(--font-body);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+  color: var(--text-muted);
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1.5px solid var(--border);
+}
+.data-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-soft);
+  vertical-align: top;
+  color: var(--text-soft);
+}
+.data-table td strong { color: var(--text); }
+.data-table tr:last-child td { border-bottom: none; }
+
+/* ═══════════════════════════════════════════════════════════
+   GRID LAYOUTS
+   ═══════════════════════════════════════════════════════════ */
+.grid-top5 { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 28px; }
+.grid-3col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.grid-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+
+/* ═══════════════════════════════════════════════════════════
+   METRIC CARD
+   ═══════════════════════════════════════════════════════════ */
+.metric {
+  padding: 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: rgba(50,48,47,0.76);
+}
+.metric-value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--primary);
+  font-family: var(--font-mono);
+}
+.metric-label {
+  font-family: var(--font-mono);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  font-size: clamp(9px, 0.65vw, 11px);
-  color: var(--ink-soft);
-  text-align: left;
-  padding: clamp(6px, 0.8vh, 10px) clamp(8px, 0.8vw, 14px);
-  border-bottom: 1.5px solid var(--ink);
-}
-.data-table td {
-  padding: clamp(8px, 1vh, 14px) clamp(8px, 0.8vw, 14px);
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
-}
-.data-table tr:last-child td { border-bottom: none; }
-
-/* Tag / pill */
-.tag {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: clamp(9px, 0.65vw, 11px);
-  letter-spacing: 0.04em;
-  padding: 2px 8px;
-  border-radius: 3px;
-  background: var(--border);
-  color: var(--ink);
-}
-.tag--accent  { background: rgba(45, 91, 255, 0.12); color: var(--accent); }
-.tag--green   { background: rgba(0, 180, 166, 0.12); color: var(--accent-2); }
-.tag--orange  { background: rgba(255, 107, 53, 0.12); color: var(--accent-3); }
-.tag--red     { background: rgba(230, 57, 70, 0.12); color: var(--accent-warn); }
-
-/* Brand card */
-.brand-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: clamp(14px, 1.4vw, 24px);
-  box-shadow: var(--shadow);
-}
-.brand-card h4 {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: clamp(16px, 1.2vw, 22px);
-  margin-bottom: 4px;
-}
-.brand-card .brand-meta {
-  font-size: clamp(10px, 0.72vw, 12px);
-  color: var(--ink-soft);
-  margin-bottom: clamp(6px, 0.8vh, 10px);
-}
-.brand-card p {
-  font-size: clamp(11px, 0.78vw, 13px);
-  line-height: 1.5;
-}
-
-/* Frame comparison card */
-.frame-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: clamp(18px, 1.8vw, 32px);
-  box-shadow: var(--shadow);
-  display: flex;
-  flex-direction: column;
-}
-.frame-card.recommended {
-  border-color: var(--accent);
-  box-shadow: var(--shadow-lg), 0 0 0 1px var(--accent);
-}
-.frame-card .frame-name {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: clamp(22px, 1.8vw, 32px);
-  margin-bottom: 4px;
-}
-.frame-card .frame-subtitle {
-  font-size: clamp(11px, 0.78vw, 13px);
-  color: var(--ink-soft);
-  margin-bottom: clamp(12px, 1.4vh, 20px);
-}
-.frame-card .frame-attrs {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(6px, 0.8vh, 10px);
-  flex: 1;
-}
-.frame-card .frame-attrs li {
-  font-size: clamp(11px, 0.78vw, 13px);
-  line-height: 1.4;
-  padding-left: 14px;
-  position: relative;
-}
-.frame-card .frame-attrs li::before {
-  content: '\2022';
-  position: absolute;
-  left: 0;
-  color: var(--accent);
-}
-
-/* Bubble chart container */
-#beachhead-chart {
-  width: 100%;
-  flex: 1;
-  min-height: 0;
-}
-#beachhead-chart svg { width: 100%; height: 100%; }
-
-
-/* ═══════════════════════════════════════════════════════════
-   SLIDE 1 — COVER / EXECUTIVE SNAPSHOT
-   ═══════════════════════════════════════════════════════════ */
-.s1 .cover-layout {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  flex: 1;
-  gap: clamp(24px, 3vh, 48px);
-}
-.s1 .cover-title {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: clamp(48px, min(7vw, 12vh), 120px);
-  line-height: 0.92;
-}
-.s1 .cover-subtitle {
-  font-size: clamp(14px, 1.1vw, 18px);
-  line-height: 1.5;
-  max-width: 55ch;
-  color: var(--ink-soft);
-}
-.s1 .cover-meta {
-  display: flex;
-  gap: clamp(28px, 3vw, 56px);
-  margin-top: clamp(8px, 1vh, 16px);
-}
-.s1 .cover-meta .meta-col {
-  font-size: clamp(12px, 0.85vw, 14px);
-  line-height: 1.5;
-}
-.s1 .cover-meta .meta-tag {
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font-size: clamp(9px, 0.68vw, 11px);
-  color: var(--ink-soft);
-  margin-bottom: 2px;
-}
-.s1 .snapshot-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: clamp(12px, 1.2vw, 20px);
-  margin-top: clamp(12px, 1.5vh, 24px);
-}
-
-/* ═══════════════════════════════════════════════════════════
-   SLIDE 2 — CATEGORY ENTRY MAP (3 Frames)
-   ═══════════════════════════════════════════════════════════ */
-.s2 .frames-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: clamp(14px, 1.4vw, 24px);
-  flex: 1;
-  min-height: 0;
-  align-content: start;
-}
-
-/* ═══════════════════════════════════════════════════════════
-   SLIDE 3 — FRAME COMPARISON (Detail)
-   ═══════════════════════════════════════════════════════════ */
-.s3 .comparison-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-
-/* ═══════════════════════════════════════════════════════════
-   SLIDE 4 — COMPETITORS & SUBSTITUTES
-   ═══════════════════════════════════════════════════════════ */
-.s4 .competitors-layout {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(20px, 2vw, 36px);
-  flex: 1;
-  min-height: 0;
-  align-content: start;
-}
-.s4 .brand-list {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(10px, 1.2vh, 16px);
-}
-.s4 .case-study-section h3 {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: clamp(18px, 1.4vw, 24px);
-  margin-bottom: clamp(10px, 1.2vh, 16px);
-}
-
-/* ═══════════════════════════════════════════════════════════
-   SLIDE 5 — CUSTOMER BEACHHEAD MAP
-   ═══════════════════════════════════════════════════════════ */
-.s5 .beachhead-layout {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(20px, 2vw, 36px);
-  flex: 1;
-  min-height: 0;
-}
-.s5 .beachhead-table-wrap {
-  overflow: auto;
-}
-
-/* D3 bubble styles */
-.bubble-label {
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 600;
-  fill: var(--ink);
-  text-anchor: middle;
-  pointer-events: none;
-}
-.bubble-value {
-  font-family: var(--font-mono);
   font-size: 10px;
-  fill: var(--ink-soft);
-  text-anchor: middle;
-  pointer-events: none;
+  color: var(--text-muted);
+  margin-top: 6px;
 }
+
+/* ═══════════════════════════════════════════════════════════
+   STATUS DOT
+   ═══════════════════════════════════════════════════════════ */
+.dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot--green { background: var(--resume); }
+.dot--blue { background: var(--active); }
+.dot--warn { background: var(--warn); }
+.dot--muted { background: var(--text-muted); }
+
+/* ═══════════════════════════════════════════════════════════
+   BUBBLE CHART
+   ═══════════════════════════════════════════════════════════ */
+#beachhead-chart { width: 100%; min-height: 320px; }
+#beachhead-chart svg { width: 100%; height: 100%; }
+.bubble-label { font-family: var(--font-ui); font-size: 11px; font-weight: 600; fill: var(--text); text-anchor: middle; pointer-events: none; }
+.bubble-value { font-family: var(--font-mono); font-size: 10px; fill: var(--text-muted); text-anchor: middle; pointer-events: none; }
 </style>
 </head>
 <body>
 
-<div class="deck">
-  <div class="stage">
+<div class="shell">
 
-    <!-- ══════════════════════════════════════════════════════
-         SLIDE 1: EXECUTIVE SNAPSHOT
-         ══════════════════════════════════════════════════════ -->
-    <section class="slide s1 hairlines active">
-      <div class="slide-inner">
-        <div class="cover-layout">
-          <div>
-            <div class="t-label" style="margin-bottom:clamp(8px,1vh,14px);">Market Entry Analysis</div>
-            <div class="cover-title">[Brand Name]<br/>US Market Entry</div>
+  <!-- ══════════════════════════════════════════════════════
+       SIDEBAR
+       ══════════════════════════════════════════════════════ -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-logo">ME</div>
+      <div>
+        <p class="sidebar-brand-label">Artifact</p>
+        <h1 class="sidebar-brand-title">Market Entry</h1>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <button class="nav-btn active" onclick="showTab('snapshot')">
+        <span class="nav-icon">◎</span> Executive Snapshot
+      </button>
+      <button class="nav-btn" onclick="showTab('entry-map')">
+        <span class="nav-icon">◈</span> Category Entry Map
+      </button>
+      <button class="nav-btn" onclick="showTab('comparison')">
+        <span class="nav-icon">⊞</span> Frame Comparison
+      </button>
+      <button class="nav-btn" onclick="showTab('competitors')">
+        <span class="nav-icon">⬡</span> Competitive Landscape
+      </button>
+      <button class="nav-btn" onclick="showTab('beachhead')">
+        <span class="nav-icon">◉</span> Customer Beachhead
+      </button>
+    </nav>
+
+    <!-- Sidebar stats — replace with your project metrics -->
+    <div class="sidebar-stats">
+      <p class="sidebar-stats-label">Analysis Scope</p>
+      <div class="stat-row"><span>Frames evaluated</span> <strong style="color:var(--primary)">3</strong></div>
+      <div class="stat-row"><span>Competitors mapped</span> <strong style="color:var(--resume)">6</strong></div>
+      <div class="stat-row"><span>Beachhead segments</span> <strong style="color:var(--active)">5</strong></div>
+    </div>
+
+    <div class="sidebar-footer">
+      [Your Company] · Artifact Dashboard
+    </div>
+  </aside>
+
+  <!-- ══════════════════════════════════════════════════════
+       MAIN AREA
+       ══════════════════════════════════════════════════════ -->
+  <div class="main-area">
+
+    <!-- Command Bar -->
+    <header class="command-bar">
+      <div>
+        <p class="command-bar-title-label">Market Entry Analysis</p>
+        <h2 class="command-bar-title">[Brand Name] → US Market</h2>
+      </div>
+      <div class="search-bar">
+        <span>Search artifacts, segments, frames…</span>
+        <kbd>⌘K</kbd>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="status-pill">5 artifacts · ready</div>
+      </div>
+    </header>
+
+    <!-- Content Area -->
+    <main class="content">
+
+      <!-- ════════════════════════════════════════════════
+           TAB 1: EXECUTIVE SNAPSHOT
+           ════════════════════════════════════════════════ -->
+      <div id="tab-snapshot" class="tab-view active">
+        <div class="section-header">
+          <span class="section-label">Executive Snapshot</span>
+          <span class="section-sublabel">directional synthesis · [Month Year]</span>
+        </div>
+
+        <!-- Key metrics row -->
+        <div class="grid-top5" style="margin-bottom:20px;">
+          <div class="metric">
+            <div class="metric-value">$[X]B</div>
+            <div class="metric-label">TAM (US Market)</div>
           </div>
-          <div class="cover-subtitle">
-            Directional synthesis and strategic positioning for [Brand]'s entry
-            into the United States market. This artifact maps category dynamics,
-            competitive landscape, and beachhead customer segments.
+          <div class="metric">
+            <div class="metric-value">[X]%</div>
+            <div class="metric-label">Category CAGR</div>
           </div>
-          <div class="cover-meta">
-            <div class="meta-col">
-              <div class="meta-tag">Prepared for</div>
-              <div>[Client Name]</div>
+          <div class="metric">
+            <div class="metric-value">[X]</div>
+            <div class="metric-label">Key Competitors</div>
+          </div>
+          <div class="metric">
+            <div class="metric-value">[X]mo</div>
+            <div class="metric-label">Est. Time to Market</div>
+          </div>
+        </div>
+
+        <!-- Top-level synthesis cards (like Resume Queue) -->
+        <div class="section-header">
+          <span class="section-label">Key Strategic Insights</span>
+          <span class="section-sublabel">ranked by impact</span>
+        </div>
+        <div class="grid-top5">
+          <div class="card highlighted">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="card-rank">1</span>
+              <strong class="card-title">[Insight Title]</strong>
             </div>
-            <div class="meta-col">
-              <div class="meta-tag">Date</div>
-              <div>[Month Year]</div>
-            </div>
-            <div class="meta-col">
-              <div class="meta-tag">Status</div>
-              <div class="tag tag--accent">Draft</div>
+            <p class="card-desc">[Key finding from market analysis — e.g. "Category is underpenetrated in premium segment, creating whitespace for differentiated entry."]</p>
+            <div class="card-meta">Implication: [what this means for entry strategy]</div>
+            <div class="progress-wrap">
+              <div class="progress-header">
+                <span>confidence</span>
+                <span class="progress-pct">[X]%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:75%"></div></div>
             </div>
           </div>
-          <div class="snapshot-metrics">
-            <div class="metric-card">
-              <div class="metric-value">$[X]B</div>
-              <div class="metric-label">TAM (US Market)</div>
+          <div class="card">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="card-rank">2</span>
+              <strong class="card-title">[Insight Title]</strong>
             </div>
-            <div class="metric-card">
-              <div class="metric-value">[X]%</div>
-              <div class="metric-label">Category CAGR</div>
+            <p class="card-desc">[Second key finding — e.g. "Regulatory landscape favors brands with existing certifications."]</p>
+            <div class="card-meta">Implication: [what this means]</div>
+            <div class="progress-wrap">
+              <div class="progress-header">
+                <span>confidence</span>
+                <span class="progress-pct">[X]%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:60%"></div></div>
             </div>
-            <div class="metric-card">
-              <div class="metric-value">[X]</div>
-              <div class="metric-label">Key Competitors</div>
+          </div>
+          <div class="card">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="card-rank">3</span>
+              <strong class="card-title">[Insight Title]</strong>
             </div>
-            <div class="metric-card">
-              <div class="metric-value">[X]mo</div>
-              <div class="metric-label">Est. Time to Market</div>
+            <p class="card-desc">[Third key finding.]</p>
+            <div class="card-meta">Implication: [what this means]</div>
+            <div class="progress-wrap">
+              <div class="progress-header">
+                <span>confidence</span>
+                <span class="progress-pct">[X]%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:45%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Directional synthesis -->
+        <div class="card" style="margin-top:8px;">
+          <strong class="card-title">Directional Synthesis</strong>
+          <p class="card-desc">[2-3 sentence summary of the overall market entry recommendation. This is the "so what" for the executive reader — which frame is recommended, what's the beachhead, and what's the estimated timeline to first revenue.]</p>
+          <div style="display:flex; gap:6px; margin-top:4px;">
+            <span class="badge badge--primary">recommended: Frame [X]</span>
+            <span class="badge badge--green">beachhead: [Segment]</span>
+            <span class="badge badge--blue">timeline: [X] months</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════════════
+           TAB 2: CATEGORY ENTRY MAP — 3 FRAMES
+           ════════════════════════════════════════════════ -->
+      <div id="tab-entry-map" class="tab-view">
+        <div class="section-header">
+          <span class="section-label">Category Entry Map</span>
+          <span class="section-sublabel">three strategic frames</span>
+        </div>
+
+        <div class="grid-3col">
+          <!-- Frame A -->
+          <div class="card">
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+              <span class="badge badge--blue">Frame A</span>
+            </div>
+            <strong class="card-title">[Frame A Name]</strong>
+            <p class="card-desc">[One-line positioning: e.g. "Premium DTC play targeting urban professionals"]</p>
+            <div class="stack" style="gap:6px; margin-top:4px;">
+              <div class="card-meta">Target: [segment]</div>
+              <div class="card-meta">Price: $[X] – $[Y]</div>
+              <div class="card-meta">Channel: [DTC / Retail / Marketplace]</div>
+              <div class="card-meta">Differentiation: [key differentiator]</div>
+            </div>
+            <div style="display:flex; gap:6px; margin-top:8px;">
+              <span class="badge">risk: [level]</span>
+              <span class="badge badge--warn">capital: $[X]K</span>
+            </div>
+            <div class="progress-wrap" style="margin-top:8px;">
+              <div class="progress-header">
+                <span>brand fit</span>
+                <span class="progress-pct">[X]%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:55%"></div></div>
+            </div>
+          </div>
+
+          <!-- Frame B (recommended) -->
+          <div class="card highlighted">
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+              <span class="badge badge--green">Frame B — Recommended</span>
+            </div>
+            <strong class="card-title">[Frame B Name]</strong>
+            <p class="card-desc">[One-line positioning]</p>
+            <div class="stack" style="gap:6px; margin-top:4px;">
+              <div class="card-meta">Target: [segment]</div>
+              <div class="card-meta">Price: $[X] – $[Y]</div>
+              <div class="card-meta">Channel: [DTC / Retail / Marketplace]</div>
+              <div class="card-meta">Differentiation: [key differentiator]</div>
+            </div>
+            <div style="display:flex; gap:6px; margin-top:8px;">
+              <span class="badge badge--green">risk: low</span>
+              <span class="badge badge--warn">capital: $[X]K</span>
+            </div>
+            <div class="progress-wrap" style="margin-top:8px;">
+              <div class="progress-header">
+                <span>brand fit</span>
+                <span class="progress-pct">[X]%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:82%"></div></div>
+            </div>
+          </div>
+
+          <!-- Frame C -->
+          <div class="card">
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+              <span class="badge badge--warn">Frame C</span>
+            </div>
+            <strong class="card-title">[Frame C Name]</strong>
+            <p class="card-desc">[One-line positioning]</p>
+            <div class="stack" style="gap:6px; margin-top:4px;">
+              <div class="card-meta">Target: [segment]</div>
+              <div class="card-meta">Price: $[X] – $[Y]</div>
+              <div class="card-meta">Channel: [DTC / Retail / Marketplace]</div>
+              <div class="card-meta">Differentiation: [key differentiator]</div>
+            </div>
+            <div style="display:flex; gap:6px; margin-top:8px;">
+              <span class="badge badge--error">risk: high</span>
+              <span class="badge badge--warn">capital: $[X]K</span>
+            </div>
+            <div class="progress-wrap" style="margin-top:8px;">
+              <div class="progress-header">
+                <span>brand fit</span>
+                <span class="progress-pct">[X]%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:35%"></div></div>
             </div>
           </div>
         </div>
       </div>
-      <div class="pagenum">1 / 5</div>
-    </section>
 
-    <!-- ══════════════════════════════════════════════════════
-         SLIDE 2: CATEGORY ENTRY MAP — 3 FRAMES
-         ══════════════════════════════════════════════════════ -->
-    <section class="slide s2 hairlines">
-      <div class="slide-inner">
-        <div class="topbar">
-          <div class="topbar-title">Category Entry Map</div>
-          <div class="topbar-tag">Three Strategic Frames</div>
+      <!-- ════════════════════════════════════════════════
+           TAB 3: FRAME COMPARISON (Detail Table)
+           ════════════════════════════════════════════════ -->
+      <div id="tab-comparison" class="tab-view">
+        <div class="section-header">
+          <span class="section-label">Detailed Frame Comparison</span>
+          <span class="section-sublabel">9 dimensions</span>
         </div>
-        <div class="frames-grid">
 
-          <div class="frame-card">
-            <div class="tag tag--accent" style="align-self:flex-start;margin-bottom:clamp(8px,1vh,12px);">Frame A</div>
-            <div class="frame-name">[Frame A Name]</div>
-            <div class="frame-subtitle">[One-line positioning description]</div>
-            <ul class="frame-attrs">
-              <li>Target segment: [segment]</li>
-              <li>Price range: $[X] &ndash; $[Y]</li>
-              <li>Channel: [DTC / Retail / Marketplace]</li>
-              <li>Differentiation: [key differentiator]</li>
-              <li>Risk level: [Low / Medium / High]</li>
-            </ul>
-          </div>
-
-          <div class="frame-card recommended">
-            <div class="tag tag--green" style="align-self:flex-start;margin-bottom:clamp(8px,1vh,12px);">Frame B &mdash; Recommended</div>
-            <div class="frame-name">[Frame B Name]</div>
-            <div class="frame-subtitle">[One-line positioning description]</div>
-            <ul class="frame-attrs">
-              <li>Target segment: [segment]</li>
-              <li>Price range: $[X] &ndash; $[Y]</li>
-              <li>Channel: [DTC / Retail / Marketplace]</li>
-              <li>Differentiation: [key differentiator]</li>
-              <li>Risk level: [Low / Medium / High]</li>
-            </ul>
-          </div>
-
-          <div class="frame-card">
-            <div class="tag tag--orange" style="align-self:flex-start;margin-bottom:clamp(8px,1vh,12px);">Frame C</div>
-            <div class="frame-name">[Frame C Name]</div>
-            <div class="frame-subtitle">[One-line positioning description]</div>
-            <ul class="frame-attrs">
-              <li>Target segment: [segment]</li>
-              <li>Price range: $[X] &ndash; $[Y]</li>
-              <li>Channel: [DTC / Retail / Marketplace]</li>
-              <li>Differentiation: [key differentiator]</li>
-              <li>Risk level: [Low / Medium / High]</li>
-            </ul>
-          </div>
-
-        </div>
-      </div>
-      <div class="pagenum">2 / 5</div>
-    </section>
-
-    <!-- ══════════════════════════════════════════════════════
-         SLIDE 3: DETAILED FRAME COMPARISON
-         ══════════════════════════════════════════════════════ -->
-    <section class="slide s3 hairlines">
-      <div class="slide-inner">
-        <div class="topbar">
-          <div class="topbar-title">Frame Comparison</div>
-          <div class="topbar-tag">Detailed Analysis</div>
-        </div>
-        <div class="comparison-body">
+        <div class="card" style="padding:0; overflow:auto;">
           <table class="data-table">
             <thead>
               <tr>
-                <th style="width:22%">Dimension</th>
+                <th style="width:20%">Dimension</th>
                 <th style="width:26%">Frame A</th>
-                <th style="width:26%">Frame B</th>
-                <th style="width:26%">Frame C</th>
+                <th style="width:27%; background:rgba(var(--primary-rgb),0.06)">Frame B ★</th>
+                <th style="width:27%">Frame C</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td><strong>Market Size</strong></td>
                 <td>[$ estimate]</td>
-                <td>[$ estimate]</td>
+                <td style="background:rgba(var(--primary-rgb),0.04)">[$ estimate]</td>
                 <td>[$ estimate]</td>
               </tr>
               <tr>
                 <td><strong>Growth Rate</strong></td>
                 <td>[X]% CAGR</td>
-                <td>[X]% CAGR</td>
+                <td style="background:rgba(var(--primary-rgb),0.04)">[X]% CAGR</td>
                 <td>[X]% CAGR</td>
               </tr>
               <tr>
                 <td><strong>Competition Density</strong></td>
-                <td><span class="tag tag--green">Low</span></td>
-                <td><span class="tag tag--accent">Medium</span></td>
-                <td><span class="tag tag--red">High</span></td>
+                <td><span class="badge badge--green">Low</span></td>
+                <td style="background:rgba(var(--primary-rgb),0.04)"><span class="badge badge--blue">Medium</span></td>
+                <td><span class="badge badge--error">High</span></td>
               </tr>
               <tr>
                 <td><strong>Barrier to Entry</strong></td>
                 <td>[description]</td>
-                <td>[description]</td>
+                <td style="background:rgba(var(--primary-rgb),0.04)">[description]</td>
                 <td>[description]</td>
               </tr>
               <tr>
                 <td><strong>Capital Required</strong></td>
-                <td>$[X]K &ndash; $[Y]K</td>
-                <td>$[X]K &ndash; $[Y]K</td>
-                <td>$[X]K &ndash; $[Y]K</td>
+                <td>$[X]K – $[Y]K</td>
+                <td style="background:rgba(var(--primary-rgb),0.04)">$[X]K – $[Y]K</td>
+                <td>$[X]K – $[Y]K</td>
               </tr>
               <tr>
                 <td><strong>Time to Revenue</strong></td>
                 <td>[X] months</td>
-                <td>[X] months</td>
+                <td style="background:rgba(var(--primary-rgb),0.04)">[X] months</td>
                 <td>[X] months</td>
               </tr>
               <tr>
                 <td><strong>Regulatory Risk</strong></td>
-                <td><span class="tag">[level]</span></td>
-                <td><span class="tag">[level]</span></td>
-                <td><span class="tag">[level]</span></td>
+                <td><span class="badge">[level]</span></td>
+                <td style="background:rgba(var(--primary-rgb),0.04)"><span class="badge badge--green">[level]</span></td>
+                <td><span class="badge badge--warn">[level]</span></td>
               </tr>
               <tr>
                 <td><strong>Brand Fit Score</strong></td>
                 <td>[X] / 10</td>
-                <td>[X] / 10</td>
+                <td style="background:rgba(var(--primary-rgb),0.04)"><strong style="color:var(--primary)">[X] / 10</strong></td>
                 <td>[X] / 10</td>
               </tr>
               <tr>
-                <td><strong>Recommendation</strong></td>
-                <td>[rationale]</td>
-                <td>[rationale]</td>
-                <td>[rationale]</td>
+                <td><strong>Verdict</strong></td>
+                <td>[one-line rationale]</td>
+                <td style="background:rgba(var(--primary-rgb),0.04)"><strong style="color:var(--resume)">[one-line rationale]</strong></td>
+                <td>[one-line rationale]</td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
-      <div class="pagenum">3 / 5</div>
-    </section>
 
-    <!-- ══════════════════════════════════════════════════════
-         SLIDE 4: COMPETITORS & SUBSTITUTES
-         ══════════════════════════════════════════════════════ -->
-    <section class="slide s4 hairlines">
-      <div class="slide-inner">
-        <div class="topbar">
-          <div class="topbar-title">Competitive Landscape</div>
-          <div class="topbar-tag">Adjacent Brands & Substitutes</div>
+      <!-- ════════════════════════════════════════════════
+           TAB 4: COMPETITORS & SUBSTITUTES
+           ════════════════════════════════════════════════ -->
+      <div id="tab-competitors" class="tab-view">
+        <div class="section-header">
+          <span class="section-label">Competitive Landscape</span>
+          <span class="section-sublabel">adjacent brands & substitutes</span>
         </div>
-        <div class="competitors-layout">
 
-          <div class="brand-list">
-            <div class="t-label" style="margin-bottom:clamp(4px,0.6vh,8px);">Direct Competitors</div>
-
-            <div class="brand-card">
-              <h4>[Competitor 1]</h4>
-              <div class="brand-meta">[Category] &middot; [HQ Country] &middot; Est. [Year]</div>
-              <p>[One-line description of positioning, key strength, and estimated US market share or revenue.]</p>
-            </div>
-
-            <div class="brand-card">
-              <h4>[Competitor 2]</h4>
-              <div class="brand-meta">[Category] &middot; [HQ Country] &middot; Est. [Year]</div>
-              <p>[One-line description.]</p>
-            </div>
-
-            <div class="brand-card">
-              <h4>[Competitor 3]</h4>
-              <div class="brand-meta">[Category] &middot; [HQ Country] &middot; Est. [Year]</div>
-              <p>[One-line description.]</p>
+        <div class="grid-2col">
+          <!-- Direct Competitors -->
+          <div>
+            <p class="section-label" style="margin-bottom:12px;">Direct Competitors</p>
+            <div class="stack">
+              <div class="card">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="dot dot--green"></span>
+                  <strong class="card-title">[Competitor 1]</strong>
+                  <span class="badge badge--blue">[category]</span>
+                </div>
+                <p class="card-desc">[One-line: positioning, key strength, estimated US market share or revenue.]</p>
+                <div style="display:flex; gap:6px;">
+                  <span class="badge">est. [Year]</span>
+                  <span class="badge">[HQ Country]</span>
+                  <span class="badge badge--warn">~$[X]M rev</span>
+                </div>
+              </div>
+              <div class="card">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="dot dot--green"></span>
+                  <strong class="card-title">[Competitor 2]</strong>
+                  <span class="badge badge--blue">[category]</span>
+                </div>
+                <p class="card-desc">[One-line description.]</p>
+                <div style="display:flex; gap:6px;">
+                  <span class="badge">est. [Year]</span>
+                  <span class="badge">[HQ Country]</span>
+                  <span class="badge badge--warn">~$[X]M rev</span>
+                </div>
+              </div>
+              <div class="card">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="dot dot--blue"></span>
+                  <strong class="card-title">[Competitor 3]</strong>
+                  <span class="badge badge--blue">[category]</span>
+                </div>
+                <p class="card-desc">[One-line description.]</p>
+                <div style="display:flex; gap:6px;">
+                  <span class="badge">est. [Year]</span>
+                  <span class="badge">[HQ Country]</span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="case-study-section">
-            <div class="t-label" style="margin-bottom:clamp(4px,0.6vh,8px);">Substitute Products & Case Studies</div>
-
-            <div class="brand-card" style="margin-bottom:clamp(10px,1.2vh,16px);">
-              <h4>[Substitute / Adjacent Brand A]</h4>
-              <div class="brand-meta">Case Study &middot; [Relevance tag]</div>
-              <p>[How this brand entered the US market, what worked, what failed, key takeaway for your client.]</p>
-            </div>
-
-            <div class="brand-card" style="margin-bottom:clamp(10px,1.2vh,16px);">
-              <h4>[Substitute / Adjacent Brand B]</h4>
-              <div class="brand-meta">Case Study &middot; [Relevance tag]</div>
-              <p>[Entry strategy summary and lessons learned.]</p>
-            </div>
-
-            <div class="brand-card">
-              <h4>[Substitute / Adjacent Brand C]</h4>
-              <div class="brand-meta">Case Study &middot; [Relevance tag]</div>
-              <p>[Entry strategy summary and lessons learned.]</p>
+          <!-- Substitutes & Case Studies -->
+          <div>
+            <p class="section-label" style="margin-bottom:12px;">Substitute Products & Case Studies</p>
+            <div class="stack">
+              <div class="card">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="dot dot--warn"></span>
+                  <strong class="card-title">[Adjacent Brand A]</strong>
+                  <span class="badge badge--skill">case study</span>
+                </div>
+                <p class="card-desc">[How this brand entered the US market — what worked, what failed, key takeaway for your client.]</p>
+                <div class="card-meta" style="margin-top:4px;">Relevance: [why this matters to your entry strategy]</div>
+              </div>
+              <div class="card">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="dot dot--warn"></span>
+                  <strong class="card-title">[Adjacent Brand B]</strong>
+                  <span class="badge badge--skill">case study</span>
+                </div>
+                <p class="card-desc">[Entry strategy summary and lessons learned.]</p>
+                <div class="card-meta" style="margin-top:4px;">Relevance: [key takeaway]</div>
+              </div>
+              <div class="card">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="dot dot--muted"></span>
+                  <strong class="card-title">[Adjacent Brand C]</strong>
+                  <span class="badge badge--skill">case study</span>
+                </div>
+                <p class="card-desc">[Entry strategy summary and lessons learned.]</p>
+                <div class="card-meta" style="margin-top:4px;">Relevance: [key takeaway]</div>
+              </div>
             </div>
           </div>
-
         </div>
       </div>
-      <div class="pagenum">4 / 5</div>
-    </section>
 
-    <!-- ══════════════════════════════════════════════════════
-         SLIDE 5: CUSTOMER BEACHHEAD MAP
-         ══════════════════════════════════════════════════════ -->
-    <section class="slide s5 hairlines">
-      <div class="slide-inner">
-        <div class="topbar">
-          <div class="topbar-title">Customer Beachhead</div>
-          <div class="topbar-tag">Hypothesis-Based Segmentation</div>
+      <!-- ════════════════════════════════════════════════
+           TAB 5: CUSTOMER BEACHHEAD MAP
+           ════════════════════════════════════════════════ -->
+      <div id="tab-beachhead" class="tab-view">
+        <div class="section-header">
+          <span class="section-label">Customer Beachhead Map</span>
+          <span class="section-sublabel">hypothesis-based segmentation</span>
         </div>
-        <div class="beachhead-layout">
 
-          <div id="beachhead-chart"></div>
+        <div class="grid-2col">
+          <!-- Bubble chart -->
+          <div class="card" style="padding:18px;">
+            <p class="section-label" style="margin-bottom:12px;">Segment Bubble Map</p>
+            <div id="beachhead-chart"></div>
+          </div>
 
-          <div class="beachhead-table-wrap">
-            <div class="t-label" style="margin-bottom:clamp(8px,1vh,12px);">Segment Hypotheses</div>
+          <!-- Data table -->
+          <div class="card" style="padding:0; overflow:auto;">
             <table class="data-table">
               <thead>
                 <tr>
@@ -715,82 +860,74 @@ body {
               </thead>
               <tbody>
                 <tr>
-                  <td><strong>[Segment 1]</strong><br/><span style="font-size:0.85em;color:var(--ink-soft);">[Hypothesis: why they buy]</span></td>
+                  <td>
+                    <strong>[Segment 1]</strong><br/>
+                    <span style="font-size:10px; color:var(--text-muted);">[Hypothesis: why they buy]</span>
+                  </td>
                   <td>[X]M users</td>
-                  <td><span class="tag tag--green">High</span></td>
-                  <td>P0</td>
+                  <td><span class="badge badge--green">High</span></td>
+                  <td><strong style="color:var(--primary)">P0</strong></td>
                 </tr>
                 <tr>
-                  <td><strong>[Segment 2]</strong><br/><span style="font-size:0.85em;color:var(--ink-soft);">[Hypothesis: why they buy]</span></td>
+                  <td>
+                    <strong>[Segment 2]</strong><br/>
+                    <span style="font-size:10px; color:var(--text-muted);">[Hypothesis: why they buy]</span>
+                  </td>
                   <td>[X]M users</td>
-                  <td><span class="tag tag--accent">Medium</span></td>
+                  <td><span class="badge badge--blue">Medium</span></td>
                   <td>P1</td>
                 </tr>
                 <tr>
-                  <td><strong>[Segment 3]</strong><br/><span style="font-size:0.85em;color:var(--ink-soft);">[Hypothesis: why they buy]</span></td>
+                  <td>
+                    <strong>[Segment 3]</strong><br/>
+                    <span style="font-size:10px; color:var(--text-muted);">[Hypothesis: why they buy]</span>
+                  </td>
                   <td>[X]M users</td>
-                  <td><span class="tag tag--accent">Medium</span></td>
+                  <td><span class="badge badge--blue">Medium</span></td>
                   <td>P1</td>
                 </tr>
                 <tr>
-                  <td><strong>[Segment 4]</strong><br/><span style="font-size:0.85em;color:var(--ink-soft);">[Hypothesis: why they buy]</span></td>
+                  <td>
+                    <strong>[Segment 4]</strong><br/>
+                    <span style="font-size:10px; color:var(--text-muted);">[Hypothesis: why they buy]</span>
+                  </td>
                   <td>[X]M users</td>
-                  <td><span class="tag tag--orange">Low</span></td>
+                  <td><span class="badge badge--warn">Low</span></td>
                   <td>P2</td>
                 </tr>
                 <tr>
-                  <td><strong>[Segment 5]</strong><br/><span style="font-size:0.85em;color:var(--ink-soft);">[Hypothesis: why they buy]</span></td>
+                  <td>
+                    <strong>[Segment 5]</strong><br/>
+                    <span style="font-size:10px; color:var(--text-muted);">[Hypothesis: why they buy]</span>
+                  </td>
                   <td>[X]M users</td>
-                  <td><span class="tag tag--orange">Low</span></td>
+                  <td><span class="badge">Low</span></td>
                   <td>P2</td>
                 </tr>
               </tbody>
             </table>
           </div>
-
         </div>
       </div>
-      <div class="pagenum">5 / 5</div>
-    </section>
 
+    </main>
   </div>
 </div>
-
-<div class="nav-hint">&larr; / &rarr; &middot; space</div>
 
 <!-- ═══════════════════════════════════════════════════════════
      NAVIGATION + D3 BUBBLE CHART
      ═══════════════════════════════════════════════════════════ -->
 <script>
-// --- Slide Navigation ---
-const slides = Array.from(document.querySelectorAll('.slide'));
-let current = 0;
-
-function show(i) {
-  i = Math.max(0, Math.min(slides.length - 1, i));
-  slides[current].classList.remove('active');
-  slides[i].classList.add('active');
-  current = i;
+// --- Tab Navigation ---
+function showTab(tabId) {
+  document.querySelectorAll('.tab-view').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tabId).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (tabId === 'beachhead') renderBubbles();
 }
 
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); show(current + 1); }
-  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(current - 1); }
-  else if (e.key === 'Home') { e.preventDefault(); show(0); }
-  else if (e.key === 'End') { e.preventDefault(); show(slides.length - 1); }
-});
-
-let touchX = null;
-document.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
-document.addEventListener('touchend', (e) => {
-  if (touchX == null) return;
-  const dx = e.changedTouches[0].clientX - touchX;
-  if (Math.abs(dx) > 40) show(current + (dx < 0 ? 1 : -1));
-  touchX = null;
-});
-
-// --- D3 Bubble Chart (Beachhead Map) ---
-// Replace this data array with real segment data
+// --- D3 Bubble Chart ---
 const beachheadData = [
   { name: 'Segment 1', value: 50, fit: 0.9 },
   { name: 'Segment 2', value: 35, fit: 0.7 },
@@ -802,60 +939,43 @@ const beachheadData = [
 function renderBubbles() {
   const container = document.getElementById('beachhead-chart');
   if (!container) return;
-
   const rect = container.getBoundingClientRect();
   const w = rect.width || 400;
-  const h = rect.height || 300;
-
+  const h = Math.max(rect.height, 320);
   container.innerHTML = '';
 
-  const svg = d3.select(container)
-    .append('svg')
+  const svg = d3.select(container).append('svg')
     .attr('viewBox', `0 0 ${w} ${h}`)
     .attr('preserveAspectRatio', 'xMidYMid meet');
 
   const colorScale = d3.scaleLinear()
     .domain([0, 1])
-    .range(['rgba(255,107,53,0.35)', 'rgba(45,91,255,0.45)']);
+    .range(['rgba(215,153,33,0.35)', 'rgba(184,187,38,0.5)']);
 
   const sizeScale = d3.scaleSqrt()
     .domain([0, d3.max(beachheadData, d => d.value)])
-    .range([20, Math.min(w, h) * 0.22]);
+    .range([24, Math.min(w, h) * 0.2]);
 
-  const simulation = d3.forceSimulation(beachheadData)
+  const sim = d3.forceSimulation(beachheadData)
     .force('x', d3.forceX(w / 2).strength(0.06))
     .force('y', d3.forceY(h / 2).strength(0.06))
-    .force('collide', d3.forceCollide(d => sizeScale(d.value) + 4))
+    .force('collide', d3.forceCollide(d => sizeScale(d.value) + 5))
     .stop();
+  for (let i = 0; i < 120; i++) sim.tick();
 
-  for (let i = 0; i < 120; i++) simulation.tick();
-
-  const groups = svg.selectAll('g')
-    .data(beachheadData)
-    .join('g')
+  const g = svg.selectAll('g').data(beachheadData).join('g')
     .attr('transform', d => `translate(${d.x},${d.y})`);
 
-  groups.append('circle')
+  g.append('circle')
     .attr('r', d => sizeScale(d.value))
     .attr('fill', d => colorScale(d.fit))
-    .attr('stroke', 'var(--border-med)')
+    .attr('stroke', 'rgba(168,153,132,0.3)')
     .attr('stroke-width', 1);
 
-  groups.append('text')
-    .attr('class', 'bubble-label')
-    .attr('dy', '-0.3em')
-    .text(d => d.name);
-
-  groups.append('text')
-    .attr('class', 'bubble-value')
-    .attr('dy', '1em')
+  g.append('text').attr('class', 'bubble-label').attr('dy', '-0.3em').text(d => d.name);
+  g.append('text').attr('class', 'bubble-value').attr('dy', '1em')
     .text(d => `${d.value}M · ${Math.round(d.fit * 100)}% fit`);
 }
-
-const observer = new MutationObserver(() => {
-  if (document.querySelector('.s5.active')) renderBubbles();
-});
-observer.observe(document.querySelector('.stage'), { subtree: true, attributes: true, attributeFilter: ['class'] });
 </script>
 </body>
 </html>
